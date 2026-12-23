@@ -86,6 +86,7 @@ flowchart TB
 │       └── tools/            # AES-GCM 离线回放诊断、加密备份与恢复 CLI
 ├── frontend/                 # React 18 + TypeScript + Vite + Ant Design 5 前端工作台
 ├── deploy/nginx/             # Nginx 反向代理模板
+├── docs/                     # 深度技术架构解析与高并发/RAG优化演进文档
 ├── models/                   # 固定版本 DeepSeek V4.1 本地分词器与 provenance 清单
 ├── reports/                  # 5 份脱敏 HTML 工程验收与真实模型实测快照
 ├── samples/                  # 5 份合成测试简历 (.docx)
@@ -115,3 +116,10 @@ flowchart TB
 3. 启动完成后访问 `http://127.0.0.1:18982/login`，可使用 `samples/` 目录下的合成简历测试真实上传解析、语义匹配与 AI 解释；停止服务双击 `StopBusiness.bat`。
 
 > 更多详细排查与安全说明请参见根目录 `README.txt`。
+
+---
+
+## 深度技术与架构演进文档
+
+- **[技术架构与核心机制深度解析 (`docs/ARCHITECTURE.md`)](docs/ARCHITECTURE.md)**：涵盖四大工程设计原则、全栈拓扑、`LLMManager` 主备切换/JSON 自愈/分布式 Lua 流量门控/离线分词两阶段预算状态机、证据锚定分段解析、`matching-v2` 混合匹配引擎、31 张 PostgreSQL 表 ER 图与三权分立加密体系。
+- **[深度优化方案与高并发/RAG 面试攻坚指南 (`docs/OPTIMIZATION_AND_INTERVIEW_GUIDE.md`)](docs/OPTIMIZATION_AND_INTERVIEW_GUIDE.md)**：结合后端高并发核心原理（长事务与连接池、热点行锁与 MVCC 写放大、本地消息表 `SKIP LOCKED` 与死信退避、Redis 看门狗续租容错、多级缓存 Singleflight）与 AI Agent/RAG 前沿实践（BGE-M3 稠密+稀疏混合检索、Cross-Encoder 精排、Prefix Caching 降本、黄金集 Eval 评测）整理的 12 项源码级演进方案。
