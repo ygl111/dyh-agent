@@ -1,0 +1,204 @@
+x-backend-env: &backend-env
+  APP_ENV: production
+  JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+  PII_ENCRYPTION_KEY: ${PII_ENCRYPTION_KEY}
+  LLM_RESPONSE_ENCRYPTION_KEY_FILE: /run/private/response.key
+  HF_HUB_OFFLINE: "1"
+  OMP_NUM_THREADS: "2"
+  LLM_RESPONSE_RETENTION_DAYS: ${LLM_RESPONSE_RETENTION_DAYS:-7}
+  DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-resumematch}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-resumematch}
+  REDIS_URL: redis://redis:6379/0
+  CELERY_BROKER_URL: redis://redis:6379/0
+  CELERY_RESULT_BACKEND: redis://redis:6379/1
+  STORAGE_ROOT: /app/storage
+  DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+  DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
+  DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-flash}
+  DEEPSEEK_TOKENIZER_PATH: ${DEEPSEEK_TOKENIZER_PATH:-/models/deepseek-v4.1-flash-1017}
+  LLM_FALLBACK_ENABLED: ${LLM_FALLBACK_ENABLED:-false}
+  LLM_FALLBACK_PROVIDER: ${LLM_FALLBACK_PROVIDER:-openai-compatible-fallback}
+  LLM_FALLBACK_API_KEY: ${LLM_FALLBACK_API_KEY:-}
+  LLM_FALLBACK_BASE_URL: ${LLM_FALLBACK_BASE_URL:-}
+  LLM_FALLBACK_MODEL: ${LLM_FALLBACK_MODEL:-}
+  LLM_FALLBACK_MAX_ATTEMPTS: ${LLM_FALLBACK_MAX_ATTEMPTS:-1}
+  LLM_MAX_ATTEMPTS: ${LLM_MAX_ATTEMPTS:-3}
+  LLM_CONNECT_TIMEOUT_SECONDS: ${LLM_CONNECT_TIMEOUT_SECONDS:-10}
+  LLM_READ_TIMEOUT_SECONDS: ${LLM_READ_TIMEOUT_SECONDS:-90}
+  LLM_TOTAL_TIMEOUT_SECONDS: ${LLM_TOTAL_TIMEOUT_SECONDS:-120}
+  LLM_OPERATION_TIMEOUT_SECONDS: ${LLM_OPERATION_TIMEOUT_SECONDS:-240}
+  LLM_RETRY_INITIAL_SECONDS: ${LLM_RETRY_INITIAL_SECONDS:-0.5}
+  LLM_RETRY_MAX_SECONDS: ${LLM_RETRY_MAX_SECONDS:-8}
+  RESUME_TASK_SOFT_TIME_LIMIT_SECONDS: ${RESUME_TASK_SOFT_TIME_LIMIT_SECONDS:-300}
+  RESUME_TASK_HARD_TIME_LIMIT_SECONDS: ${RESUME_TASK_HARD_TIME_LIMIT_SECONDS:-330}
+  PROCESSING_LEASE_SECONDS: ${PROCESSING_LEASE_SECONDS:-600}
+  PROCESSING_MAX_RECOVERIES: ${PROCESSING_MAX_RECOVERIES:-2}
+  LLM_MAX_INPUT_CHARS: ${LLM_MAX_INPUT_CHARS:-80000}
+  LLM_MAX_RESUME_SEGMENTS: ${LLM_MAX_RESUME_SEGMENTS:-4}
+  LLM_RESUME_OUTPUT_TOKENS: ${LLM_RESUME_OUTPUT_TOKENS:-4096}
+  LLM_JOB_OUTPUT_TOKENS: ${LLM_JOB_OUTPUT_TOKENS:-2048}
+  LLM_MATCH_OUTPUT_TOKENS: ${LLM_MATCH_OUTPUT_TOKENS:-2048}
+  LLM_PROVIDER_MAX_CONCURRENCY: ${LLM_PROVIDER_MAX_CONCURRENCY:-2}
+  LLM_PROVIDER_REQUESTS_PER_MINUTE: ${LLM_PROVIDER_REQUESTS_PER_MINUTE:-30}
+  LLM_PROVIDER_GATE_ENABLED: ${LLM_PROVIDER_GATE_ENABLED:-true}
+  LLM_PROVIDER_LEASE_SECONDS: ${LLM_PROVIDER_LEASE_SECONDS:-}
+  LLM_PROVIDER_TIMEOUT_DRAIN_SECONDS: ${LLM_PROVIDER_TIMEOUT_DRAIN_SECONDS:-10}
+  LLM_REQUEST_CLAIMS_ENABLED: ${LLM_REQUEST_CLAIMS_ENABLED:-true}
+  LLM_REQUESTS_ENABLED: ${LLM_REQUESTS_ENABLED:-false}
+  LLM_RESPONSE_CACHE_DAYS: ${LLM_RESPONSE_CACHE_DAYS:-30}
+  LLM_BATCH_MAX_HTTP_REQUESTS: ${LLM_BATCH_MAX_HTTP_REQUESTS:-}
+  DEEPSEEK_CURRENCY: ${DEEPSEEK_CURRENCY:-}
+  DEEPSEEK_INPUT_PRICE_PER_MILLION: ${DEEPSEEK_INPUT_PRICE_PER_MILLION:-}
+  DEEPSEEK_OUTPUT_PRICE_PER_MILLION: ${DEEPSEEK_OUTPUT_PRICE_PER_MILLION:-}
+  DEEPSEEK_BATCH_BUDGET: ${DEEPSEEK_BATCH_BUDGET:-}
+  FALLBACK_CURRENCY: ${FALLBACK_CURRENCY:-}
+  FALLBACK_INPUT_PRICE_PER_MILLION: ${FALLBACK_INPUT_PRICE_PER_MILLION:-}
+  FALLBACK_OUTPUT_PRICE_PER_MILLION: ${FALLBACK_OUTPUT_PRICE_PER_MILLION:-}
+  FALLBACK_BATCH_BUDGET: ${FALLBACK_BATCH_BUDGET:-}
+  EMBEDDING_MODEL_NAME: ${EMBEDDING_MODEL_NAME:-BAAI/bge-m3}
+  EMBEDDING_MODEL_PATH: ${EMBEDDING_MODEL_PATH:-/models/bge-m3}
+  EMBEDDING_LOCAL_FILES_ONLY: ${EMBEDDING_LOCAL_FILES_ONLY:-true}
+
+x-backend-base: &backend-base
+  image: ${COMPOSE_PROJECT_NAME:?}-api:share1
+  tmpfs:
+    - /run/private:size=1m,uid=100,mode=0700
+  entrypoint:
+    - /bin/sh
+    - -ec
+    - |
+      install -m 0400 /run/secrets/resumematch/llm-response-encryption.key /run/private/response.key
+      exec "$$@"
+    - windows-launcher
+  build:
+    context: ./backend
+    args:
+      INSTALL_EMBEDDINGS: ${INSTALL_EMBEDDINGS:-false}
+  environment: *backend-env
+  volumes:
+    - resume_storage:/app/storage
+    - ./tools/bootstrap.py:/opt/bootstrap.py:ro
+    - ${EMBEDDING_MODEL_HOST_PATH:-./models}:/models:ro
+    - type: bind
+      source: ${LLM_RESPONSE_ENCRYPTION_KEY_HOST_PATH:?}
+      target: /run/secrets/resumematch/llm-response-encryption.key
+      read_only: true
+      bind:
+        create_host_path: false
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  restart: "no"
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-resumematch}
+      POSTGRES_USER: ${POSTGRES_USER:-resumematch}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER:-resumematch} -d ${POSTGRES_DB:-resumematch}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: "no"
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: "no"
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
+
+  backend:
+    <<: *backend-base
+    command: ["uvicorn","resumematch.main:app","--host","0.0.0.0","--port","8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  celery_worker:
+    <<: *backend-base
+    command: ["celery", "-A", "resumematch.tasks.celery_app:celery_app", "worker", "-l", "INFO", "-Q", "documents,matching,maintenance", "--concurrency=${CELERY_WORKER_CONCURRENCY:-2}"]
+    healthcheck:
+      test: ["CMD-SHELL", "python -m resumematch.db.readiness && celery -A resumematch.tasks.celery_app:celery_app inspect ping --destination celery@$$HOSTNAME --timeout 5 | grep -q pong"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  celery_beat:
+    <<: *backend-base
+    command: ["celery", "-A", "resumematch.tasks.celery_app:celery_app", "beat", "-l", "INFO", "--schedule", "/tmp/celerybeat-schedule"]
+
+  frontend:
+    image: ${COMPOSE_PROJECT_NAME:?}-web:share1
+    build:
+      context: ./frontend
+      args:
+        VITE_SHOWCASE: ${VITE_SHOWCASE:-false}
+    volumes:
+      - ./reports/ResumeMatch_8B_20261214.html:/usr/share/nginx/html/phase8b.html:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: "no"
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
+
+  nginx:
+    image: nginx:1.27-alpine
+    networks: [default, edge]
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+      NGINX_CLIENT_MAX_BODY_SIZE: ${NGINX_CLIENT_MAX_BODY_SIZE:-25m}
+    volumes:
+      - ./deploy/nginx/templates/http.conf.template:/etc/nginx/templates/default.conf.template:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${HTTP_PORT:?}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    restart: "no"
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
+
+volumes:
+  postgres_data:
+  redis_data:
+  resume_storage:
+
+networks:
+  default:
+    internal: ${PRIVATE_NET:-true}
+  edge: {}

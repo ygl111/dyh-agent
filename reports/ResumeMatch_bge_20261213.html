@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline'">
+<title>ResumeMatch · BGE-M3 匹配对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#172e47;font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}main{max-width:1056px;padding:32px 4% 65px;margin:auto}header,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{padding-bottom:15px;border-bottom:1px solid #cedae3;font-weight:bold;color:#0b6762}header span{color:#516178;font-size:13px}h1{margin:27px 0 0;font-size:clamp(24px,3.1vw,34px);line-height:1.3}h2{font-size:20px;margin:28px 0 6px}p{margin:8px 0 16px;color:#455b72}section{display:grid;grid-template-columns:1.6fr 1fr 1fr;color:#d8e8f0;background:#152f49;border-radius:13px;padding:21px 0;margin:24px 0}section div{padding:0 22px;border-left:1px solid #46617a}section div:first-child{border:0}section b{display:block;font-size:clamp(21px,2.4vw,29px);color:white}section em{font-style:normal;color:#7fe0c8}aside{padding:16px 20px;border-left:4px solid #d19929;background:#fff6dd;color:#684407}details{background:white;border:1px solid #d8e0eb;border-radius:10px;overflow:hidden;margin:10px 0}summary{cursor:pointer;display:grid;grid-template-columns:18px 1.35fr 1.5fr 1fr 1fr;gap:16px;align-items:center;padding:17px}summary:before{content:'＋'}details[open] summary:before{content:'−'}summary:hover,details[open] summary{background:#e3f3f0}summary strong{text-align:right}summary::-webkit-details-marker{display:none}.meter{height:9px;background:#d7e3e7;border-radius:6px;overflow:hidden}.meter i{display:block;background:#118579;height:100%}article{padding:5px 18px}.scroll{overflow:auto}table{width:100%;font-size:14px;text-align:left;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #e6ebee;white-space:nowrap}th{background:#f6f8fb;color:#465e77}td:last-child,.id{font:13px/1.6 Consolas,monospace}.id{overflow-wrap:anywhere;color:#5d738b}.MATCHED{color:#027063}.PARTIAL{font-weight:bold;color:#2054b3}.NOT_FOUND{color:#81622c}nav{margin-top:28px}a{color:#075f8b}small{color:#596e81}
+@media(max-width:735px){section{grid-template-columns:1fr 1fr;row-gap:12px;font-size:13px}section div:nth-child(1){grid-column:1/3}section div{padding:0 14px}summary{grid-template-columns:17px 1fr auto;padding:13px;gap:5px;font-size:14px}.meter{display:none}summary strong{grid-column:2/4;text-align:left}article{padding:5px 10px}}
+</style></head><body><main>
+<header>RM　ResumeMatch<span>本地 BGE-M3　/　2026-12-13　/　合成样本</span></header>
+<h1>加入语义匹配后，4 份简历新增了项目证据</h1>
+<p>AI 应用开发工程师 · 同一岗位 v1 与 5 份已解析的 Profile v1 · matching-v2</p>
+<section><div>要求证据覆盖率<b>42.22% → <em>51.11%</em></b>19 / 45 → 23 / 45</div><div>原文定位核对<b>26 / 26</b>同一项可有多处引用</div><div>本地匹配任务<b>5 / 5</b>总历时 10.791 秒</div></section>
+<aside><b>为什么最高分反而需要更多核实？</b>　complex-007 的 100 分仅来自 3 项直接命中，另 6 项未找到有效证据。其他样本新增部分匹配后，覆盖率上升、已验证分下降。5 份均低于 60% 覆盖警示线，不能只按分数排序。</aside>
+<h2>逐份比较</h2><p>展开查看原文位置与余弦值。进度条表示新覆盖率，右侧数字为规则分到加入语义后的已验证分。</p>
+<details open><summary><b>complex-001.pdf</b><span class="meter"><i style="width:55.56%"></i></span><span>5 / 9 · 55.56%</span><strong>100 → 91.60</strong></summary>
+<article><p>覆盖率 44.44% → 55.56%　·　有效维度分　必备 100　优先 100　项目 62.21　工作 —</p>
+<div class="scroll"><table><thead><tr><th>要求</th><th>规则</th><th>规则 + 语义</th><th>最高余弦</th><th>支持证据位置</th></tr></thead>
+<tbody><tr><td>必备 · Python</td><td>命中</td><td class="MATCHED">命中</td><td>—</td><td>page:1/block:8</td></tr>
+<tr><td>必备 · FastAPI</td><td>命中</td><td class="MATCHED">命中</td><td>—</td><td>page:1/block:8</td></tr>
+<tr><td>必备 · PostgreSQL</td><td>命中</td><td class="MATCHED">命中</td><td>—</td><td>page:1/block:8</td></tr>
+<tr><td>优先 · Docker</td><td>命中</td><td class="MATCHED">命中</td><td>—</td><td>page:1/block:9</td></tr>
+<tr><td>优先 · RAG</td><td>待核实</td><td class="NOT_FOUND">未找到证据</td><td>0.39398</td><td>—</td></tr>
+<tr><td>优先 · Agent</td><td>待核实</td><td class="NOT_FOUND">未找到证据</td><td>0.45555</td><td>—</td></tr>
+<tr><td>优先 · 向量数据库</td><td>待核实</td><td class="NOT_FOUND">未找到证据</td><td>0.55816</td><td>排除 PostgreSQL</td></tr>
+<tr><td>API 开发</td><td>待核实</td><td class="PARTIAL">部分相关</td><td>0.62215</td><td>page:1/block:14<br>page:1/block:15<br>page:1/block:16<br>page:1/block:17</td></tr>
+<tr><td>相关工作 ≥ 2 年</td><td>待核实</td><td class="NOT_FOUND">未找到证据</td><td>0.45552</td><td>—</td></tr></tbody></table></div>
+<p class="id">Profile v1　ref-bd2ea4a69c<br>规则 Run　ref-0997c7d9a8<br>语义 Run　ref-dcc7d929ee</p></article></details>
+<details ><summary><b>complex-007.docx</b><span class="meter"><i style="width:33.33%"></i></span><span>3 / 9 · 33.33%</span><strong>100 → 100.00</strong></summary>
+<article><p>覆盖率 33.33% → 33.33%　·　有效维度分　必备 100　优先 100　项目 —　工作 —</p>
+<div class="scroll"><table><thead><tr><th>要求</th><th>规则</th><th>规则 + 语义</th><th>最高余弦</th><th>支持证据位置</th></tr></thead>
+<tbody><tr><td>必备 · Python</td><td>命中</td><td class="MATCHED">命中</td><td>—</td><td>table:0001/row:0004/cell:0002</td></tr>
+<tr><td>必备 · FastAPI</td><td>待核实</td><td class="NOT_FOUND">未找到证据</td><td>0.47878</td><td>—</td></tr>
+<tr><td>必备 · PostgreSQL</td><td>命中</td><td class="MATCHED">命中</td><td>—</td><td>table:0001/row:0004/cell:0002</td></tr>
+<tr><td>优先 · Docker</td><td>命中</td><td class="MATCHED">命中</td><td>—</td><td>table:0001/row:0004/cell:0002</td></tr>
+<tr><td>优先 · RAG</td><td>待核实</td><td class="NOT_FOUND">未找到证据</td><td>0.50294</td><td>—</td></tr>
+<tr><td>优先 · Agent</td><td>待核实</td><td class="NOT_FOUND">未找到证据</td><td>0.45555</td><td>—</td></tr>
+<tr><td>优先 · 向量数据库</td><td>待核实</td><td class="NOT_FOUND">未找到证据</td><td>0.55816</td><td>排除 PostgreSQL</td></tr>
+<tr><td>API 开发</td><td>待核实</td><td class="NOT_FOUND">未找到证据</td><td>0.44752</td><td>—</td></tr>
+<tr><td>相关工作 ≥ 2 年</td><td>待核实</td><td class="NOT_FOUND">未找到证据</td><td>0.43442</td><td>—</td></tr></tbody></table></div>
+<p class="id">Profile v1　ref-beab586cbe<br>规则 Run　ref-c5601017d1<br>语义 Run　ref-3e5c1f27bf</p></article></details>
+<details ><summary><b>retained-001.pdf</b><span class="meter"><i style="width:55.56%"></i></span><span>5 / 9 · 55.56%</span><strong>100 → 90.73</strong></summary>
+<article><p>覆盖率 44.44% → 55.56%　·　有效维度分　必备 100　优先 100　项目 58.28　工作 —</p>
+<div class="scroll"><table><thead><tr><th>要求</th><th>规则</th><th>规则 + 语义</th><th>最高余弦</th><th>支持证据位置</th></tr></thead>
+<tbody><tr><td>必备 · Python</td><td>命中</td><td class="MATCHED">命中</td><td>—</td><td>page:1/block:6</td></tr>
+<tr><td>必备 · FastAPI</td><td>命中</td><td class="MATCHED">命中</td><td>—</td><td>page:1/block:6</td></tr>
+<tr><td>必备 · PostgreSQL</td><td>命中</td><td class="MATCHED">命中</td><td>—</td><td>page:1/block:6</td></tr>
+<tr><td>优先 · Docker</td><td>命中</td><td class="MATCHED">命中</td><td>—</td><td>page:1/block:6</td></tr>
+<tr><td>优先 · RAG</td><td>待核实</td><td class="NOT_FOUND">未找到证据</td><td>0.50294</td><td>—</td></tr>
+<tr><td>优先 · Agent</td><td>待核实</td><td class="NOT_FOUND">未找到证据</td><td>0.45555</td><td>—</td></tr>
+<tr><td>优先 · 向量数据库</td><td>待核实</td><td class="NOT_FOUND">未找到证据</td><td>0.55816</td><td>排除 PostgreSQL</td></tr>
+<tr><td>API 开发</td><td>待核实</td><td class="PARTIAL">部分相关</td><td>0.58281</td><td>page:1/block:5</td></tr>
+<tr><td>相关工作 ≥ 2 年</td><td>待核实</td><td class="NOT_FOUND">未找到证据</td><td>0.53240</td><td>—</td></tr></tbody></table></div>
+<p class="id">Profile v1　ref-2bcd5fab86<br>规则 Run　ref-6a9a4022ad<br>语义 Run　ref-0bb963f35c</p></article></details>
+<details ><summary><b>retained-002.pdf</b><span class="meter"><i style="width:55.56%"></i></span><span>5 / 9 · 55.56%</span><strong>100 → 90.73</strong></summary>
+<article><p>覆盖率 44.44% → 55.56%　·　有效维度分　必备 100　优先 100　项目 58.28　工作 —</p>
+<div class="scroll"><table><thead><tr><th>要求</th><th>规则</th><th>规则 + 语义</th><th>最高余弦</th><th>支持证据位置</th></tr></thead>
+<tbody><tr><td>必备 · Python</td><td>命中</td><td class="MATCHED">命中</td><td>—</td><td>page:1/block:5</td></tr>
+<tr><td>必备 · FastAPI</td><td>命中</td><td class="MATCHED">命中</td><td>—</td><td>page:1/block:5</td></tr>
+<tr><td>必备 · PostgreSQL</td><td>命中</td><td class="MATCHED">命中</td><td>—</td><td>page:1/block:5</td></tr>
+<tr><td>优先 · Docker</td><td>命中</td><td class="MATCHED">命中</td><td>—</td><td>page:1/block:5</td></tr>
+<tr><td>优先 · RAG</td><td>待核实</td><td class="NOT_FOUND">未找到证据</td><td>0.50294</td><td>—</td></tr>
+<tr><td>优先 · Agent</td><td>待核实</td><td class="NOT_FOUND">未找到证据</td><td>0.45555</td><td>—</td></tr>
+<tr><td>优先 · 向量数据库</td><td>待核实</td><td class="NOT_FOUND">未找到证据</td><td>0.55816</td><td>排除 PostgreSQL</td></tr>
+<tr><td>API 开发</td><td>待核实</td><td class="PARTIAL">部分相关</td><td>0.58281</td><td>page:1/block:4</td></tr>
+<tr><td>相关工作 ≥ 2 年</td><td>待核实</td><td class="NOT_FOUND">未找到证据</td><td>0.53240</td><td>—</td></tr></tbody></table></div>
+<p class="id">Profile v1　ref-2f0c56ddc5<br>规则 Run　ref-fe3acafb65<br>语义 Run　ref-6058387a68</p></article></details>
+<details ><summary><b>retained-051.docx</b><span class="meter"><i style="width:55.56%"></i></span><span>5 / 9 · 55.56%</span><strong>100 → 90.73</strong></summary>
+<article><p>覆盖率 44.44% → 55.56%　·　有效维度分　必备 100　优先 100　项目 58.28　工作 —</p>
+<div class="scroll"><table><thead><tr><th>要求</th><th>规则</th><th>规则 + 语义</th><th>最高余弦</th><th>支持证据位置</th></tr></thead>
+<tbody><tr><td>必备 · Python</td><td>命中</td><td class="MATCHED">命中</td><td>—</td><td>paragraph:0015</td></tr>
+<tr><td>必备 · FastAPI</td><td>命中</td><td class="MATCHED">命中</td><td>—</td><td>paragraph:0015</td></tr>
+<tr><td>必备 · PostgreSQL</td><td>命中</td><td class="MATCHED">命中</td><td>—</td><td>paragraph:0015</td></tr>
+<tr><td>优先 · Docker</td><td>命中</td><td class="MATCHED">命中</td><td>—</td><td>paragraph:0015</td></tr>
+<tr><td>优先 · RAG</td><td>待核实</td><td class="NOT_FOUND">未找到证据</td><td>0.50294</td><td>—</td></tr>
+<tr><td>优先 · Agent</td><td>待核实</td><td class="NOT_FOUND">未找到证据</td><td>0.45555</td><td>—</td></tr>
+<tr><td>优先 · 向量数据库</td><td>待核实</td><td class="NOT_FOUND">未找到证据</td><td>0.55816</td><td>排除 PostgreSQL</td></tr>
+<tr><td>API 开发</td><td>待核实</td><td class="PARTIAL">部分相关</td><td>0.58281</td><td>paragraph:0009</td></tr>
+<tr><td>相关工作 ≥ 2 年</td><td>待核实</td><td class="NOT_FOUND">未找到证据</td><td>0.53240</td><td>—</td></tr></tbody></table></div>
+<p class="id">Profile v1　ref-431236de0f<br>规则 Run　ref-c33ddbbcd6<br>语义 Run　ref-fd408f83d6</p></article></details>
+<h2>如何解读结果</h2>
+<p>直接命中的技能沿用规则得分，不计算余弦。项目在 0.55 至 0.78 之间按部分相关计分。向量数据库与 PostgreSQL 的余弦为 0.55816，系统依据数据库类型排除这条候选证据。未找到证据的项不计入分母。</p>
+<small>5 份合成简历来自已完成的真实 DeepSeek 解析。本次未调用外部模型，未生成 AI 解释。以上为工程结果，未经人工准确率评估。</small>
+<nav><a href="ResumeMatch_matching_20261213.html">查看规则基线</a><a href="ResumeMatch_acceptance_20261212.html">查看百份工程测试</a></nav>
+</main></body></html>

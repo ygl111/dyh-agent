@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ResumeMatch · 离线演示</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f9;color:#14334b;font:15px/1.65 "Microsoft YaHei UI",sans-serif}
+body{display:grid;grid-template-columns:228px minmax(0,1fr);height:100vh}
+aside{display:flex;flex-direction:column;padding:25px 14px 18px;background:#0e2639;color:#d6e1ef;overflow:auto}
+header{font:bold 19px/1.4 "Segoe UI",sans-serif;color:white;padding:3px 8px 25px}
+header b{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:9px;background:#58e0bc;color:#103349;font-size:15px;margin-right:9px}
+small{color:#a2bbca;padding:10px;font-size:12px;letter-spacing:1px}button{font:inherit;color:inherit;text-align:left;border:0;background:none;cursor:pointer;border-radius:9px;padding:11px 10px;margin-bottom:4px}
+button span{margin-right:14px;font:13px Consolas,monospace;color:#81abc2}button:hover{background:#233f56}button[aria-pressed=true]{background:#144e53;color:#a7ffe1}
+button[aria-pressed=true] span{color:#73e5c0}aside p{margin:auto 8px 0;padding-top:25px;font-size:12px;color:#c0d4de}aside a{color:#8be4ce}
+main{display:grid;grid-template-rows:auto 1fr;min-height:0}nav{padding:12px 22px;display:flex;align-items:center;gap:14px;background:white;border-bottom:1px solid #d4dfe5;font-size:13px;flex-wrap:wrap}strong{background:#e0faf0;color:#0c654e;padding:3px 11px;border-radius:20px}nav a{margin-left:auto;color:#215582}iframe{width:100%;height:100%;border:0}
+@media(max-width:780px){body{display:flex;flex-direction:column}aside{flex-direction:row;flex-shrink:0;gap:4px;padding:6px}header,aside p,small,button span{display:none}button{white-space:nowrap;font-size:13px;margin:0;padding:8px}main{flex:1}nav{padding:9px}}
+</style></head>
+<body><aside><header><b>R</b>ResumeMatch</header>
+<small>历史实测报告</small>
+<button aria-pressed="true" data-path="ResumeMatch_8B_20261214.html"><span>01</span>单份简历全流程</button>
+<button aria-pressed="false" data-path="ResumeMatch_five_20261213.html"><span>02</span>五份匹配解释</button>
+<button aria-pressed="false" data-path="ResumeMatch_matching_20261213.html"><span>03</span>岗位匹配明细</button>
+<button aria-pressed="false" data-path="ResumeMatch_bge_20261213.html"><span>04</span>语义匹配对照</button>
+<button aria-pressed="false" data-path="ResumeMatch_acceptance_20261212.html"><span>05</span>百份工程测试</button>
+<p>进入可操作的招聘后台<br>请在解压目录双击 <b>Demo.bat</b>。<br><br>需要上传并解析新简历？<br>先阅读 <a href="README.txt" target="_blank">Windows 启动说明 ↗</a></p></aside>
+<main><nav><strong>离线浏览</strong>合成样本 · 历史记录 · 无新增模型费用<a id="direct" href="reports/ResumeMatch_8B_20261214.html" target="_blank" rel="noopener">单独打开 ↗</a></nav>
+<iframe id="report" title="实测报告" src="reports/ResumeMatch_8B_20261214.html"></iframe></main>
+<script>
+const sections = document.querySelectorAll('button[data-path]');
+for(const tab of sections) tab.onclick=()=>{
+  for(const other of sections) other.setAttribute('aria-pressed',String(other===tab));
+  const url='reports/'+tab.dataset.path;
+  document.getElementById('report').src=url;
+  document.getElementById('direct').href=url;
+};
+</script></body></html>

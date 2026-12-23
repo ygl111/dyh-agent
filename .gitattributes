@@ -1,0 +1,14 @@
+# Keep pinned tokenizer and model files byte-identical across platforms (required by SHA-256 provenance checks)
+models/** -text
+samples/*.docx binary
+*.pdf binary
+
+# Preserve Windows line endings for Windows batch/PowerShell launchers
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+# Preserve LF line endings for Linux Docker containers and Nginx templates
+Dockerfile text eol=lf
+docker-compose.yml text eol=lf
+*.conf text eol=lf
+*.template text eol=lf

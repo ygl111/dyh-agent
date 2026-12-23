@@ -1,0 +1,42 @@
+# Python & Backend
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+ENV/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+storage/
+
+# Frontend & Node
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# Large Downloaded Model Weights (downloaded & verified via tools/bge.json on first Business.bat run)
+models/bge-m3/
+*.part
+
+# Local Secrets, Credentials & Runtime Configs (never commit to Git)
+.env
+.env.*
+*.key
+provider.ini
+login.txt
+install.env
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
+*.swp

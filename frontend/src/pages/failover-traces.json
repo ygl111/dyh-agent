@@ -1,0 +1,390 @@
+{
+  "date": "2026-12-14",
+  "source": "pytest · MockTransport · PostgreSQL · Redis",
+  "scenarios": [
+    {
+      "case": "takeover",
+      "task": "SUCCEEDED",
+      "profile": "VALID",
+      "error": null,
+      "replay": "SCHEMA_VALID",
+      "captures": 1,
+      "accounts": {
+        "qwen": {
+          "spent": "0.00134",
+          "reserved": "0",
+          "currency": "CNY",
+          "budget": "5"
+        },
+        "deepseek": {
+          "spent": "0.11105400",
+          "reserved": "0",
+          "currency": "CNY",
+          "budget": "5"
+        }
+      },
+      "attempts": [
+        {
+          "provider": "deepseek",
+          "model": "deepseek-flash",
+          "http": 503,
+          "status": "FAILED",
+          "valid": null,
+          "reason": "LLM_PROVIDER_ERROR",
+          "latency_ms": 0
+        },
+        {
+          "provider": "deepseek",
+          "model": "deepseek-flash",
+          "http": 503,
+          "status": "FAILED",
+          "valid": null,
+          "reason": "LLM_PROVIDER_ERROR",
+          "latency_ms": 0
+        },
+        {
+          "provider": "deepseek",
+          "model": "deepseek-flash",
+          "http": 503,
+          "status": "FAILED",
+          "valid": null,
+          "reason": "LLM_PROVIDER_ERROR",
+          "latency_ms": 0
+        },
+        {
+          "provider": "qwen",
+          "model": "qwen3.8-flash",
+          "http": 200,
+          "status": "SUCCEEDED",
+          "valid": true,
+          "reason": null,
+          "latency_ms": 0
+        }
+      ]
+    },
+    {
+      "case": "dual_failure",
+      "task": "PARTIAL",
+      "profile": "NEEDS_REVIEW",
+      "error": "LLM_PROVIDER_ERROR",
+      "replay": null,
+      "captures": 0,
+      "accounts": {
+        "qwen": {
+          "spent": "0.81105920",
+          "reserved": "0",
+          "currency": "CNY",
+          "budget": "5"
+        },
+        "deepseek": {
+          "spent": "0.11102400",
+          "reserved": "0",
+          "currency": "CNY",
+          "budget": "5"
+        }
+      },
+      "attempts": [
+        {
+          "provider": "deepseek",
+          "model": "deepseek-flash",
+          "http": 503,
+          "status": "FAILED",
+          "valid": null,
+          "reason": "LLM_PROVIDER_ERROR",
+          "latency_ms": 16
+        },
+        {
+          "provider": "deepseek",
+          "model": "deepseek-flash",
+          "http": 503,
+          "status": "FAILED",
+          "valid": null,
+          "reason": "LLM_PROVIDER_ERROR",
+          "latency_ms": 0
+        },
+        {
+          "provider": "deepseek",
+          "model": "deepseek-flash",
+          "http": 503,
+          "status": "FAILED",
+          "valid": null,
+          "reason": "LLM_PROVIDER_ERROR",
+          "latency_ms": 0
+        },
+        {
+          "provider": "qwen",
+          "model": "qwen3.8-flash",
+          "http": 500,
+          "status": "FAILED",
+          "valid": null,
+          "reason": "LLM_PROVIDER_ERROR",
+          "latency_ms": 0
+        }
+      ]
+    },
+    {
+      "case": "unknown",
+      "task": "PARTIAL",
+      "profile": "NEEDS_REVIEW",
+      "error": "LLM_REQUEST_OUTCOME_UNKNOWN",
+      "replay": null,
+      "captures": 0,
+      "accounts": {
+        "qwen": {
+          "spent": "0",
+          "reserved": "0",
+          "currency": "CNY",
+          "budget": "5"
+        },
+        "deepseek": {
+          "spent": "0",
+          "reserved": "0.037018",
+          "currency": "CNY",
+          "budget": "5"
+        }
+      },
+      "attempts": [
+        {
+          "provider": "deepseek",
+          "model": "deepseek-flash",
+          "http": null,
+          "status": "UNKNOWN",
+          "valid": null,
+          "reason": "LLM_REQUEST_TIMEOUT",
+          "latency_ms": 14
+        }
+      ]
+    },
+    {
+      "case": "budget",
+      "task": "BUDGET_EXCEEDED",
+      "profile": "NEEDS_REVIEW",
+      "error": "BUDGET_EXCEEDED",
+      "replay": null,
+      "captures": 0,
+      "accounts": {
+        "qwen": {
+          "spent": "0",
+          "reserved": "0",
+          "currency": "CNY",
+          "budget": "0.8"
+        },
+        "deepseek": {
+          "spent": "0.11106600",
+          "reserved": "0",
+          "currency": "CNY",
+          "budget": "5"
+        }
+      },
+      "attempts": [
+        {
+          "provider": "deepseek",
+          "model": "deepseek-flash",
+          "http": 503,
+          "status": "FAILED",
+          "valid": null,
+          "reason": "LLM_PROVIDER_ERROR",
+          "latency_ms": 16
+        },
+        {
+          "provider": "deepseek",
+          "model": "deepseek-flash",
+          "http": 503,
+          "status": "FAILED",
+          "valid": null,
+          "reason": "LLM_PROVIDER_ERROR",
+          "latency_ms": 0
+        },
+        {
+          "provider": "deepseek",
+          "model": "deepseek-flash",
+          "http": 503,
+          "status": "FAILED",
+          "valid": null,
+          "reason": "LLM_PROVIDER_ERROR",
+          "latency_ms": 0
+        }
+      ]
+    },
+    {
+      "case": "bad_evidence",
+      "task": "PARTIAL",
+      "profile": "NEEDS_REVIEW",
+      "error": "EVIDENCE_INVALID",
+      "replay": "SCHEMA_VALID",
+      "captures": 1,
+      "accounts": {
+        "qwen": {
+          "spent": "0.00134",
+          "reserved": "0",
+          "currency": "CNY",
+          "budget": "5"
+        },
+        "deepseek": {
+          "spent": "0.11107200",
+          "reserved": "0",
+          "currency": "CNY",
+          "budget": "5"
+        }
+      },
+      "attempts": [
+        {
+          "provider": "deepseek",
+          "model": "deepseek-flash",
+          "http": 503,
+          "status": "FAILED",
+          "valid": null,
+          "reason": "LLM_PROVIDER_ERROR",
+          "latency_ms": 0
+        },
+        {
+          "provider": "deepseek",
+          "model": "deepseek-flash",
+          "http": 503,
+          "status": "FAILED",
+          "valid": null,
+          "reason": "LLM_PROVIDER_ERROR",
+          "latency_ms": 0
+        },
+        {
+          "provider": "deepseek",
+          "model": "deepseek-flash",
+          "http": 503,
+          "status": "FAILED",
+          "valid": null,
+          "reason": "LLM_PROVIDER_ERROR",
+          "latency_ms": 0
+        },
+        {
+          "provider": "qwen",
+          "model": "qwen3.8-flash",
+          "http": 200,
+          "status": "SUCCEEDED",
+          "valid": false,
+          "reason": "EVIDENCE_INVALID",
+          "latency_ms": 0
+        }
+      ]
+    },
+    {
+      "case": "no_usage",
+      "task": "SUCCEEDED",
+      "profile": "VALID",
+      "error": null,
+      "replay": "SCHEMA_VALID",
+      "captures": 1,
+      "accounts": {
+        "qwen": {
+          "spent": "0.81105920",
+          "reserved": "0",
+          "currency": "CNY",
+          "budget": "5"
+        },
+        "deepseek": {
+          "spent": "0.11107200",
+          "reserved": "0",
+          "currency": "CNY",
+          "budget": "5"
+        }
+      },
+      "attempts": [
+        {
+          "provider": "deepseek",
+          "model": "deepseek-flash",
+          "http": 503,
+          "status": "FAILED",
+          "valid": null,
+          "reason": "LLM_PROVIDER_ERROR",
+          "latency_ms": 0
+        },
+        {
+          "provider": "deepseek",
+          "model": "deepseek-flash",
+          "http": 503,
+          "status": "FAILED",
+          "valid": null,
+          "reason": "LLM_PROVIDER_ERROR",
+          "latency_ms": 0
+        },
+        {
+          "provider": "deepseek",
+          "model": "deepseek-flash",
+          "http": 503,
+          "status": "FAILED",
+          "valid": null,
+          "reason": "LLM_PROVIDER_ERROR",
+          "latency_ms": 0
+        },
+        {
+          "provider": "qwen",
+          "model": "qwen3.8-flash",
+          "http": 200,
+          "status": "SUCCEEDED",
+          "valid": true,
+          "reason": null,
+          "latency_ms": 0
+        }
+      ]
+    },
+    {
+      "case": "fallback_unknown",
+      "task": "PARTIAL",
+      "profile": "NEEDS_REVIEW",
+      "error": "LLM_REQUEST_OUTCOME_UNKNOWN",
+      "replay": null,
+      "captures": 0,
+      "accounts": {
+        "qwen": {
+          "spent": "0",
+          "reserved": "0.8110592",
+          "currency": "CNY",
+          "budget": "5"
+        },
+        "deepseek": {
+          "spent": "0.11104800",
+          "reserved": "0",
+          "currency": "CNY",
+          "budget": "5"
+        }
+      },
+      "attempts": [
+        {
+          "provider": "deepseek",
+          "model": "deepseek-flash",
+          "http": 503,
+          "status": "FAILED",
+          "valid": null,
+          "reason": "LLM_PROVIDER_ERROR",
+          "latency_ms": 16
+        },
+        {
+          "provider": "deepseek",
+          "model": "deepseek-flash",
+          "http": 503,
+          "status": "FAILED",
+          "valid": null,
+          "reason": "LLM_PROVIDER_ERROR",
+          "latency_ms": 0
+        },
+        {
+          "provider": "deepseek",
+          "model": "deepseek-flash",
+          "http": 503,
+          "status": "FAILED",
+          "valid": null,
+          "reason": "LLM_PROVIDER_ERROR",
+          "latency_ms": 0
+        },
+        {
+          "provider": "qwen",
+          "model": "qwen3.8-flash",
+          "http": 408,
+          "status": "UNKNOWN",
+          "valid": null,
+          "reason": "LLM_REQUEST_TIMEOUT",
+          "latency_ms": 0
+        }
+      ]
+    }
+  ]
+}

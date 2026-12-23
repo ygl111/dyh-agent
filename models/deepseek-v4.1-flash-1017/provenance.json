@@ -1,0 +1,15 @@
+{
+  "provider": "DeepSeek",
+  "api_model_alias": "deepseek-flash",
+  "model_version": "DeepSeek-V4.1-Flash-1017",
+  "model_repository": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+  "repository_revision": "08c8657f02291e11b6f6b63e0e16014f8e748518",
+  "tokenizer_library": "tokenizers==0.23.3",
+  "tokenizer_json_sha256": "c90dfa01249db1be4245780a052ede752e1361c612ac6d08e2bdada7d599476b",
+  "tokenizer_config_sha256": "6ac8c8dc065ed118161d02dd532749ae3f52c243deac27872134fae2f50d8547",
+  "chat_template_sha256": "95b7033a693b321ceaeFB6f89ad07d1e0cf2b095305711f934a4ac649456739d",
+  "official_zip_url": "https://cdn.deepseek.com/api-docs/deepseek_v4_tokenizer.zip",
+  "official_zip_sha256": "e7310d1dafe0a86d8a5629fe78a7c763760f651db9b8682718a1781dcd6fe495",
+  "safety_margin_tokens": 512,
+  "counting_mode": "official V4.1 text chat template, thinking-mode upper estimate, then tokenizer.json"
+}

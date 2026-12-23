@@ -1,0 +1,365 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>ResumeMatch · 工程验收与模型实测</title>
+    <style>
+    *{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#162b41;font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+    main{max-width:1110px;margin:auto;padding:24px 20px 60px}header,section{border-radius:18px;padding:24px 28px;margin-bottom:20px}
+    header{background:#102c43;color:white}section{background:white;border:1px solid #dce5ea}
+    .brand{letter-spacing:2px;color:#89dfcb;font-weight:650}h1{font-size:clamp(26px,4vw,39px);line-height:1.35;margin:14px 0}
+    h2{font-size:21px;margin:0 0 6px}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:20px}
+    .metrics div{border-top:1px solid #406079;padding-top:10px;color:#ccdeea}b{display:block;font-size:26px;color:white}
+    p{color:#4b6277;margin:6px 0 16px}header p{color:#cfdee9}small{display:block;color:#63798b;font-size:12px}
+    .scroll{overflow:auto}table{width:100%;text-align:left;white-space:nowrap;border-collapse:collapse;font-size:14px}
+    th{background:#f1f5f8;color:#4c6476;font-weight:600}td,th{padding:12px;border-bottom:1px solid #e5ebf0}
+    tr:last-child td{border:none}.ok{color:#066956;background:#e1f7f1;border-radius:6px;padding:4px 8px}
+    td i{display:block;background:#329e91;height:4px;margin:4px 0}details{margin-top:16px;padding:14px 18px;background:#f5f8fb;border-radius:9px}
+    summary{cursor:pointer;font-weight:600}.bar{display:flex;height:16px;border-radius:5px;overflow:hidden;margin:20px 0 10px}
+    .tools{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}input,select,button{border:1px solid #cbd8df;color:inherit;background:white;border-radius:7px;padding:9px 11px;font:inherit}
+    button{cursor:pointer}input{flex:1;min-width:165px}#count{padding:9px}.cases{max-height:540px}.cases th{position:sticky;top:0}
+    @media(max-width:730px){.metrics{grid-template-columns:1fr 1fr}header,section{padding:18px}main{padding:12px}}
+    @media print{.tools{display:none}.scroll,.cases{max-height:none;overflow:visible}tr{break-inside:avoid}header,.metrics div,b,header p{color:#102c43}}
+    </style><main><header><div class="brand">RESUMEMATCH　/　2026.12.12</div>
+    <h1>简历解析实测与工程验收</h1>
+    <p>样本来自合成数据集 v2。5 份调用了真实模型，100 份单独验证工程流程。两组样本有重叠，不能相加为 105 份独立简历。</p>
+    <div class="metrics"><div><b>5 / 5</b>真实解析成功</div><div><b>¥0.088832</b>五份按 usage 计费</div>
+    <div><b>95 / 100</b>去重后任务 / 文件</div><div><b>138 + 43</b>单元与集成测试通过</div></div></header>
+    <section><h2>01　真实 DeepSeek 试运行</h2><p>deepseek-flash · 单并发 · 5 次 HTTP 请求 · 无重试或备用模型 · 整批 47.24 秒</p>
+    <div class="scroll"><table><thead><tr><th>样本</th><th>HTTP / 校验</th><th>输入 / 输出 Token</th><th>引用</th><th>模型耗时</th><th>估算费用</th></tr></thead>
+    <tbody><tr><td>标准 PDF<small>phase7-v2-retained-001</small></td>
+        <td><span class="ok">200 · 通过</span></td><td>1981 / 1773</td>
+        <td>14</td><td><i style="width:77.4%"></i>10.836 s</td>
+        <td>¥0.018146</td></tr><tr><td>标准 DOCX<small>phase7-v2-retained-051</small></td>
+        <td><span class="ok">200 · 通过</span></td><td>2354 / 1384</td>
+        <td>18</td><td><i style="width:48.5%"></i>6.784 s</td>
+        <td>¥0.015780</td></tr><tr><td>双栏 PDF<small>phase7-v2-complex-001</small></td>
+        <td><span class="ok">200 · 通过</span></td><td>2428 / 2213</td>
+        <td>15</td><td><i style="width:89.3%"></i>12.499 s</td>
+        <td>¥0.022560</td></tr><tr><td>表格 DOCX<small>phase7-v2-complex-007</small></td>
+        <td><span class="ok">200 · 通过</span></td><td>2868 / 1455</td>
+        <td>16</td><td><i style="width:51.2%"></i>7.171 s</td>
+        <td>¥0.017376</td></tr><tr><td>缺失联系方式<small>phase7-v2-retained-002</small></td>
+        <td><span class="ok">200 · 通过</span></td><td>1925 / 1390</td>
+        <td>11</td><td><i style="width:57.9%"></i>8.103 s</td>
+        <td>¥0.014970</td></tr></tbody></table></div>
+    <p>5 份结构化资料均通过 Pydantic 和离线回放，74 处引用可定位，146 个非空值可在所引文本中找到。信息缺失样本的邮箱、电话均为空。当前没有人工准确率。</p>
+    <details><summary>试运行前单份测试为何是 PARTIAL？</summary>
+    <p>单独的第 1 次请求返回了额外的 schema_version。原始记录仍为 PARTIAL，按 usage 计算为 ¥0.022814。对加密响应离线回放时仅接受当前版本标记，14 处引用全部通过。之后 5 份使用修复后的版本重新实测。本轮共 6 次请求，合计 ¥0.111646，按配置单价计算，未与账单对账。</p></details></section>
+    <section><h2>02　100 份文件工程测试</h2><p>63 份 PDF、37 份 DOCX，分 5 批上传。模型关闭，100 次详情读取均为 HTTP 200。整批处理 10.685 秒，按 95 个任务统计，P95 为 89 ms。</p>
+    <div class="bar"><span style="width:86%;background:#137d73"></span><span style="width:5%;background:#db982f"></span><span style="width:4%;background:#b55255"></span><span style="width:5%;background:#7388a5"></span></div>
+    <p>86 份唯一可读文本　·　5 份扫描件　·　4 份唯一空白文件　·　5 份去重复用</p>
+    <details><summary>为什么有 5 条 FAILED？</summary><p>清单中 5 个空白案例包含 1 个二进制副本，对应 4 个唯一任务。5 个扫描案例进入 OCR_REQUIRED。其余 90 个案例在关闭模型后显示为 PARTIAL 或 NEEDS_REVIEW。文件状态与预期一致不代表完成了 100 份模型抽取。</p></details>
+    <div class="tools"><input id="search" aria-label="搜索样本或状态" placeholder="搜索样本 ID、任务或状态">
+    <select id="fmt" aria-label="格式"><option value="">全部格式</option><option>PDF</option><option>DOCX</option></select>
+    <select id="kind" aria-label="类型"><option value="">全部案例</option><option value="text">唯一可读</option><option value="ocr">扫描件</option><option value="empty">唯一空白</option><option value="dup">重复副本</option></select>
+    <button id="reset">重置</button><span id="count"></span></div>
+    <div class="scroll cases"><table><thead><tr><th>案例 / 任务</th><th>格式与布局</th><th>最终状态</th><th>文本块</th><th>参考引用</th><th>任务耗时</th></tr></thead>
+    <tbody id="rows"><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-complex-001<small>任务 · ref-d30031d308</small></td><td>PDF · 双栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>17</td><td>22/22</td><td>510 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-complex-002<small>任务 · ref-b4babd5eab</small></td><td>PDF · 双栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>17</td><td>23/23</td><td>84 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-complex-003<small>任务 · ref-7dfa1674da</small></td><td>PDF · 双栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>21</td><td>27/27</td><td>80 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-complex-004<small>任务 · ref-8308eb7853</small></td><td>PDF · 双栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>17</td><td>23/23</td><td>78 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-complex-005<small>任务 · ref-34adc9f2eb</small></td><td>PDF · 表格</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>13</td><td>23/23</td><td>81 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-complex-006<small>任务 · ref-334c25cb4a</small></td><td>PDF · 表格</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>17</td><td>27/27</td><td>83 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-complex-007<small>任务 · ref-5fbd2b0546</small></td><td>DOCX · 表格</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>24</td><td>23/23</td><td>93 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-complex-008<small>任务 · ref-4699076981</small></td><td>DOCX · 表格</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>24</td><td>23/23</td><td>87 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-complex-009<small>任务 · ref-bb6b2f2a80</small></td><td>PDF · 侧栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>17</td><td>23/23</td><td>76 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-complex-010<small>任务 · ref-a8e1c48412</small></td><td>PDF · 侧栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>17</td><td>23/23</td><td>81 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-complex-011<small>任务 · ref-f5c51e0fba</small></td><td>DOCX · 侧栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>5</td><td>23/23</td><td>83 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-complex-012<small>任务 · ref-f7c040194e</small></td><td>DOCX · 密集文字</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>18</td><td>23/23</td><td>85 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-complex-013<small>任务 · ref-ded149ac19</small></td><td>DOCX · 密集文字</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>18</td><td>23/23</td><td>89 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-complex-014<small>任务 · ref-2dcd8646ab</small></td><td>DOCX · 跨页项目</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>17</td><td>27/27</td><td>91 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-complex-015<small>任务 · ref-ae831737a2</small></td><td>PDF · 跨页项目</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>19</td><td>23/23</td><td>80 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-001<small>任务 · ref-3c0668ffa5</small></td><td>PDF · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>7</td><td>—</td><td>78 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-002<small>任务 · ref-7b6f65c319</small></td><td>PDF · 标准单栏</td>
+        <td>NEEDS_REVIEW<small>LLM_PAUSED</small></td>
+        <td>6</td><td>—</td><td>70 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-003<small>任务 · ref-8d9841fc69</small></td><td>PDF · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>7</td><td>—</td><td>76 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-004<small>任务 · ref-be13af57cd</small></td><td>PDF · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>7</td><td>—</td><td>78 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-005<small>任务 · ref-e21bdb2b4b</small></td><td>PDF · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>6</td><td>—</td><td>80 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-007<small>任务 · ref-bc08e55217</small></td><td>PDF · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>7</td><td>—</td><td>75 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-008<small>任务 · ref-8e27a70e85</small></td><td>PDF · 标准单栏</td>
+        <td>NEEDS_REVIEW<small>LLM_PAUSED</small></td>
+        <td>6</td><td>—</td><td>74 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-009<small>任务 · ref-5b55e804b3</small></td><td>PDF · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>7</td><td>—</td><td>74 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-010<small>任务 · ref-16fd7b145f</small></td><td>PDF · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>7</td><td>—</td><td>86 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-011<small>任务 · ref-4410ed148f</small></td><td>PDF · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>6</td><td>—</td><td>78 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-013<small>任务 · ref-8148aba529</small></td><td>PDF · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>7</td><td>—</td><td>72 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-014<small>任务 · ref-600ef4c31d</small></td><td>PDF · 标准单栏</td>
+        <td>NEEDS_REVIEW<small>LLM_PAUSED</small></td>
+        <td>6</td><td>—</td><td>73 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-015<small>任务 · ref-083681eea5</small></td><td>PDF · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>7</td><td>—</td><td>74 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-016<small>任务 · ref-4235f23cdd</small></td><td>PDF · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>7</td><td>—</td><td>73 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-017<small>任务 · ref-e3606209eb</small></td><td>PDF · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>6</td><td>—</td><td>72 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-019<small>任务 · ref-ab0d562874</small></td><td>PDF · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>7</td><td>—</td><td>73 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-020<small>任务 · ref-2bdf71fcc2</small></td><td>PDF · 标准单栏</td>
+        <td>NEEDS_REVIEW<small>LLM_PAUSED</small></td>
+        <td>6</td><td>—</td><td>72 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-021<small>任务 · ref-1d6136f27c</small></td><td>PDF · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>7</td><td>—</td><td>79 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-022<small>任务 · ref-60f006a6d4</small></td><td>PDF · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>7</td><td>—</td><td>74 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-023<small>任务 · ref-89b4bd5dda</small></td><td>PDF · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>6</td><td>—</td><td>70 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-025<small>任务 · ref-01cace6dce</small></td><td>PDF · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>7</td><td>—</td><td>73 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-026<small>任务 · ref-09556b82b2</small></td><td>PDF · 标准单栏</td>
+        <td>NEEDS_REVIEW<small>LLM_PAUSED</small></td>
+        <td>6</td><td>—</td><td>69 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-027<small>任务 · ref-70581fdfe3</small></td><td>PDF · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>7</td><td>—</td><td>72 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-028<small>任务 · ref-3cae96af75</small></td><td>PDF · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>7</td><td>—</td><td>74 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-029<small>任务 · ref-c0711b33ef</small></td><td>PDF · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>6</td><td>—</td><td>77 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-031<small>任务 · ref-f1ec4e0c46</small></td><td>PDF · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>7</td><td>—</td><td>75 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-032<small>任务 · ref-ea63c2ec9c</small></td><td>PDF · 标准单栏</td>
+        <td>NEEDS_REVIEW<small>LLM_PAUSED</small></td>
+        <td>6</td><td>—</td><td>73 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-033<small>任务 · ref-472108cca7</small></td><td>PDF · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>7</td><td>—</td><td>73 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-034<small>任务 · ref-320e9fb236</small></td><td>PDF · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>7</td><td>—</td><td>79 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-035<small>任务 · ref-cffdef7f39</small></td><td>PDF · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>6</td><td>—</td><td>71 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-037<small>任务 · ref-2eeb663022</small></td><td>PDF · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>7</td><td>—</td><td>70 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-038<small>任务 · ref-1c6144d8b9</small></td><td>PDF · 标准单栏</td>
+        <td>NEEDS_REVIEW<small>LLM_PAUSED</small></td>
+        <td>6</td><td>—</td><td>71 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-039<small>任务 · ref-aa848845ef</small></td><td>PDF · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>7</td><td>—</td><td>73 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-040<small>任务 · ref-576daab33b</small></td><td>PDF · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>7</td><td>—</td><td>74 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-041<small>任务 · ref-3a922289db</small></td><td>PDF · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>6</td><td>—</td><td>68 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-043<small>任务 · ref-403b1a0aa6</small></td><td>PDF · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>7</td><td>—</td><td>73 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-044<small>任务 · ref-05a9d5245a</small></td><td>PDF · 标准单栏</td>
+        <td>NEEDS_REVIEW<small>LLM_PAUSED</small></td>
+        <td>6</td><td>—</td><td>75 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-045<small>任务 · ref-b00664a0b8</small></td><td>PDF · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>7</td><td>—</td><td>76 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-046<small>任务 · ref-19ebfee2f1</small></td><td>PDF · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>7</td><td>—</td><td>74 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-047<small>任务 · ref-1b82e5c1d1</small></td><td>PDF · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>6</td><td>—</td><td>74 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-049<small>任务 · ref-a5ca8089f1</small></td><td>PDF · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>7</td><td>—</td><td>74 ms</td></tr><tr data-kind="text" data-fmt="PDF">
+        <td>phase7-v2-retained-050<small>任务 · ref-ec85dbfb9d</small></td><td>PDF · 标准单栏</td>
+        <td>NEEDS_REVIEW<small>LLM_PAUSED</small></td>
+        <td>6</td><td>—</td><td>75 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-retained-051<small>任务 · ref-16b3439a81</small></td><td>DOCX · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>16</td><td>—</td><td>87 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-retained-052<small>任务 · ref-38eeb593b0</small></td><td>DOCX · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>12</td><td>—</td><td>87 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-retained-053<small>任务 · ref-11fd1a6e5a</small></td><td>DOCX · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>9</td><td>—</td><td>84 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-retained-055<small>任务 · ref-8a765f4a69</small></td><td>DOCX · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>12</td><td>—</td><td>89 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-retained-056<small>任务 · ref-672d511782</small></td><td>DOCX · 标准单栏</td>
+        <td>NEEDS_REVIEW<small>LLM_PAUSED</small></td>
+        <td>10</td><td>—</td><td>83 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-retained-057<small>任务 · ref-4f759eba26</small></td><td>DOCX · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>16</td><td>—</td><td>79 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-retained-058<small>任务 · ref-6f20bb2628</small></td><td>DOCX · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>12</td><td>—</td><td>77 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-retained-059<small>任务 · ref-7381fa88cd</small></td><td>DOCX · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>9</td><td>—</td><td>81 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-retained-061<small>任务 · ref-fb31f61fe2</small></td><td>DOCX · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>12</td><td>—</td><td>80 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-retained-062<small>任务 · ref-a6a2d7ce85</small></td><td>DOCX · 标准单栏</td>
+        <td>NEEDS_REVIEW<small>LLM_PAUSED</small></td>
+        <td>10</td><td>—</td><td>79 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-retained-063<small>任务 · ref-2e398dfd37</small></td><td>DOCX · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>16</td><td>—</td><td>80 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-retained-064<small>任务 · ref-8ed0c5b47c</small></td><td>DOCX · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>12</td><td>—</td><td>78 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-retained-065<small>任务 · ref-dfeecd6cb8</small></td><td>DOCX · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>9</td><td>—</td><td>75 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-retained-067<small>任务 · ref-3fe24e1271</small></td><td>DOCX · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>12</td><td>—</td><td>77 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-retained-068<small>任务 · ref-ebb1f2bc0a</small></td><td>DOCX · 标准单栏</td>
+        <td>NEEDS_REVIEW<small>LLM_PAUSED</small></td>
+        <td>10</td><td>—</td><td>81 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-retained-069<small>任务 · ref-c1d88193aa</small></td><td>DOCX · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>16</td><td>—</td><td>82 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-retained-070<small>任务 · ref-8b1f720408</small></td><td>DOCX · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>12</td><td>—</td><td>82 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-retained-071<small>任务 · ref-b9545a4b06</small></td><td>DOCX · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>9</td><td>—</td><td>82 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-retained-073<small>任务 · ref-aa98f923d7</small></td><td>DOCX · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>12</td><td>—</td><td>81 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-retained-074<small>任务 · ref-59268beef9</small></td><td>DOCX · 标准单栏</td>
+        <td>NEEDS_REVIEW<small>LLM_PAUSED</small></td>
+        <td>10</td><td>—</td><td>75 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-retained-075<small>任务 · ref-9b9a40b44e</small></td><td>DOCX · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>16</td><td>—</td><td>82 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-retained-076<small>任务 · ref-a2dfd65f20</small></td><td>DOCX · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>12</td><td>—</td><td>82 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-retained-077<small>任务 · ref-b2ad505e56</small></td><td>DOCX · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>9</td><td>—</td><td>88 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-retained-079<small>任务 · ref-156272a321</small></td><td>DOCX · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>12</td><td>—</td><td>77 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-retained-080<small>任务 · ref-51330fbd7a</small></td><td>DOCX · 标准单栏</td>
+        <td>NEEDS_REVIEW<small>LLM_PAUSED</small></td>
+        <td>10</td><td>—</td><td>76 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-retained-081<small>任务 · ref-d44eabeff2</small></td><td>DOCX · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>16</td><td>—</td><td>80 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-retained-082<small>任务 · ref-dd62beea27</small></td><td>DOCX · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>12</td><td>—</td><td>78 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-retained-083<small>任务 · ref-78f781b212</small></td><td>DOCX · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>9</td><td>—</td><td>80 ms</td></tr><tr data-kind="text" data-fmt="DOCX">
+        <td>phase7-v2-retained-085<small>任务 · ref-e6b1d3265e</small></td><td>DOCX · 标准单栏</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>12</td><td>—</td><td>78 ms</td></tr><tr data-kind="empty" data-fmt="PDF">
+        <td>phase7-v2-retained-086<small>任务 · ref-2c875ce27d</small></td><td>PDF · 空白文档</td>
+        <td>FAILED<small>EMPTY_DOCUMENT</small></td>
+        <td>0</td><td>—</td><td>11 ms</td></tr><tr data-kind="empty" data-fmt="PDF">
+        <td>phase7-v2-retained-087<small>任务 · ref-ffa00e56e2</small></td><td>PDF · 空白文档</td>
+        <td>FAILED<small>EMPTY_DOCUMENT</small></td>
+        <td>0</td><td>—</td><td>10 ms</td></tr><tr data-kind="empty" data-fmt="PDF">
+        <td>phase7-v2-retained-088<small>任务 · ref-744992aff4</small></td><td>PDF · 空白文档</td>
+        <td>FAILED<small>EMPTY_DOCUMENT</small></td>
+        <td>0</td><td>—</td><td>10 ms</td></tr><tr data-kind="empty" data-fmt="DOCX">
+        <td>phase7-v2-retained-089<small>任务 · ref-591e9cf820</small></td><td>DOCX · 空白文档</td>
+        <td>FAILED<small>EMPTY_DOCUMENT</small></td>
+        <td>0</td><td>—</td><td>18 ms</td></tr><tr data-kind="dup" data-fmt="DOCX">
+        <td>phase7-v2-retained-090<small>同一任务 · phase7-v2-retained-089</small></td><td>DOCX · 空白文档</td>
+        <td>FAILED<small>EMPTY_DOCUMENT</small></td>
+        <td>0</td><td>—</td><td>18 ms</td></tr><tr data-kind="ocr" data-fmt="PDF">
+        <td>phase7-v2-retained-091<small>任务 · ref-4affdde2f2</small></td><td>PDF · 扫描件</td>
+        <td>OCR_REQUIRED<small>OCR_REQUIRED</small></td>
+        <td>0</td><td>—</td><td>18 ms</td></tr><tr data-kind="ocr" data-fmt="PDF">
+        <td>phase7-v2-retained-092<small>任务 · ref-6e98cb6bb5</small></td><td>PDF · 扫描件</td>
+        <td>OCR_REQUIRED<small>OCR_REQUIRED</small></td>
+        <td>0</td><td>—</td><td>24 ms</td></tr><tr data-kind="ocr" data-fmt="PDF">
+        <td>phase7-v2-retained-093<small>任务 · ref-933973b151</small></td><td>PDF · 扫描件</td>
+        <td>OCR_REQUIRED<small>OCR_REQUIRED</small></td>
+        <td>0</td><td>—</td><td>17 ms</td></tr><tr data-kind="ocr" data-fmt="PDF">
+        <td>phase7-v2-retained-094<small>任务 · ref-318aeb9cc0</small></td><td>PDF · 扫描件</td>
+        <td>OCR_REQUIRED<small>OCR_REQUIRED</small></td>
+        <td>0</td><td>—</td><td>20 ms</td></tr><tr data-kind="ocr" data-fmt="PDF">
+        <td>phase7-v2-retained-095<small>任务 · ref-b9ef950166</small></td><td>PDF · 扫描件</td>
+        <td>OCR_REQUIRED<small>OCR_REQUIRED</small></td>
+        <td>0</td><td>—</td><td>18 ms</td></tr><tr data-kind="dup" data-fmt="PDF">
+        <td>phase7-v2-retained-096<small>同一任务 · phase7-v2-retained-001</small></td><td>PDF · 计划重复</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>7</td><td>—</td><td>78 ms</td></tr><tr data-kind="dup" data-fmt="PDF">
+        <td>phase7-v2-retained-097<small>同一任务 · phase7-v2-retained-002</small></td><td>PDF · 计划重复</td>
+        <td>NEEDS_REVIEW<small>LLM_PAUSED</small></td>
+        <td>6</td><td>—</td><td>70 ms</td></tr><tr data-kind="dup" data-fmt="PDF">
+        <td>phase7-v2-retained-098<small>同一任务 · phase7-v2-retained-003</small></td><td>PDF · 计划重复</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>7</td><td>—</td><td>76 ms</td></tr><tr data-kind="dup" data-fmt="PDF">
+        <td>phase7-v2-retained-099<small>同一任务 · phase7-v2-retained-004</small></td><td>PDF · 计划重复</td>
+        <td>PARTIAL<small>LLM_PAUSED</small></td>
+        <td>7</td><td>—</td><td>78 ms</td></tr></tbody></table></div>
+    <small>15 份复杂样本的 356 处机器参考引用已校验。重复行共享任务及耗时，未参与重复计时。</small></section>
+    <section><h2>03　系统验收边界</h2><p>Docker 五服务健康，Alembic 9f7b1r9d2e10 无结构漂移。Backend 和 Worker 重启后成功解密同一条合成诊断记录。加密备份已在隔离 PostgreSQL 环境恢复。</p>
+    <small>本页面为离线结果快照。未开展人工标注、百份真实模型测试、岗位匹配或 BGE-M3 复测。仅供工程验收使用。</small></section></main>
+    <script>
+    const el=id=>document.getElementById(id),rows=[...el('rows').rows];
+    function filter(){let n=0;for(const r of rows){const ok=(!el('fmt').value||r.dataset.fmt===el('fmt').value)&&(!el('kind').value||r.dataset.kind===el('kind').value)&&r.textContent.toLowerCase().includes(el('search').value.trim().toLowerCase());r.hidden=!ok;if(ok)n++}el('count').textContent=n+' / '+rows.length}
+    for(const id of ['fmt','kind','search'])el(id).addEventListener('input',filter);
+    el('reset').onclick=()=>{for(const id of ['fmt','kind','search'])el(id).value='';filter()};filter()
+    </script></html>
