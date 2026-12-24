@@ -11,11 +11,21 @@ from resumematch.tasks.resumes import process_resume_document_task
 from resumematch.tasks.matching import process_match_run_task
 
 
+MAX_OUTBOX_ATTEMPTS = 3
+
+
 def dispatch_event_now(event_id: UUID) -> bool:
     with SessionLocal() as session:
-        event = session.get(OutboxEvent, event_id)
-        if event is None or event.status == OutboxStatus.PUBLISHED.value:
-            return True
+        event = session.scalar(
+            select(OutboxEvent)
+            .where(OutboxEvent.id == event_id)
+            .with_for_update(skip_locked=True)
+        )
+        if event is None:
+            # Another concurrent publisher holds the row lock or event was deleted.
+            return False
+        if event.status in {OutboxStatus.PUBLISHED.value, OutboxStatus.FAILED.value}:
+            return event.status == OutboxStatus.PUBLISHED.value
         try:
             if event.event_type == "MATCH_REQUESTED":
                 result = process_match_run_task.apply_async(
@@ -34,7 +44,11 @@ def dispatch_event_now(event_id: UUID) -> bool:
                 return False
         except Exception:
             event.attempt_count += 1
-            event.error_detail_safe = "Task dispatch failed"
+            if event.attempt_count >= MAX_OUTBOX_ATTEMPTS:
+                event.status = OutboxStatus.FAILED.value
+                event.error_detail_safe = "Task dispatch exhausted retry limit (dead-lettered)"
+            else:
+                event.error_detail_safe = "Task dispatch failed"
             session.commit()
             return False
         event.status = OutboxStatus.PUBLISHED.value
@@ -61,7 +75,7 @@ def publish_outbox_events(limit: int = 100) -> int:
             session.scalars(
                 select(OutboxEvent.id)
                 .where(OutboxEvent.status == OutboxStatus.PENDING.value)
-                .order_by(OutboxEvent.created_at)
+                .order_by(OutboxEvent.attempt_count.asc(), OutboxEvent.created_at.asc())
                 .limit(limit)
             )
         )

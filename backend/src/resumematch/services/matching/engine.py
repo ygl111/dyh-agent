@@ -14,7 +14,12 @@ from resumematch.models import (
 from resumematch.models.enums import ProcessingStatus, RequirementMatchStatus, RequirementType
 from resumematch.schemas.profile import EvidenceRef, ResumeProfileSchema, WorkExperienceEntry
 from resumematch.services.embeddings import EmbeddingService, EmbeddingUnavailable, cosine_similarity
-from resumematch.services.skills import normalize_skill_key, resolve_skill
+from resumematch.services.skills import (
+    SKILL_IMPLICATIONS,
+    are_skills_disjoint,
+    normalize_skill_key,
+    resolve_skill,
+)
 from resumematch.services.matching.scoring import calculate_match_metrics
 
 
@@ -59,6 +64,28 @@ def _work_years(items: list[WorkExperienceEntry]) -> float | None:
     return float(sum(end - start for start, end in merged))
 
 
+_ROLE_GENERIC_PATTERN = re.compile(
+    r"(?:高级|初级|中级|资深|首席|兼职|实习生|实习|研发|开发|工程师|经理|架构师|主管|专员|专家|"
+    r"\b(?:engineer|developer|manager|senior|junior|lead|staff|principal|intern|specialist)\b)",
+    re.IGNORECASE,
+)
+_PROJECT_STOPWORDS = frozenset({
+    "开发", "负责", "参与", "经验", "项目", "使用", "基于", "设计", "实现", "构建", "维护", "系统", "平台", "服务",
+})
+
+
+def _extract_role_tokens(title: str) -> set[str]:
+    cleaned = _ROLE_GENERIC_PATTERN.sub(" ", normalize_skill_key(title))
+    tokens: set[str] = set()
+    for ascii_tok in re.findall(r"[a-z0-9+#.]{2,}", cleaned):
+        tokens.add(ascii_tok)
+    for cjk_chunk in re.findall(r"[\u4e00-\u9fff]{2,}", cleaned):
+        tokens.add(cjk_chunk)
+        for i in range(len(cjk_chunk) - 1):
+            tokens.add(cjk_chunk[i : i + 2])
+    return tokens
+
+
 def _role_rule_relevant(job_title: str, work_title: str | None) -> bool:
     if not work_title:
         return False
@@ -66,10 +93,34 @@ def _role_rule_relevant(job_title: str, work_title: str | None) -> bool:
     right = normalize_skill_key(work_title)
     if left == right:
         return True
-    generic = {"engineer", "developer", "manager", "senior", "junior", "lead", "工程师", "开发", "经理"}
-    left_tokens = {x for x in re.findall(r"[\w+#.]+", left) if x not in generic and len(x) > 2}
-    right_tokens = {x for x in re.findall(r"[\w+#.]+", right) if x not in generic and len(x) > 2}
+    left_tokens = _extract_role_tokens(left)
+    right_tokens = _extract_role_tokens(right)
     return bool(left_tokens & right_tokens)
+
+
+def _extract_project_features(text: str) -> set[str]:
+    norm = normalize_skill_key(text)
+    features: set[str] = set()
+    for tok in re.findall(r"[a-z0-9+#.]{2,}", norm):
+        features.add(tok)
+    for chunk in re.findall(r"[\u4e00-\u9fff]{2,}", norm):
+        if chunk not in _PROJECT_STOPWORDS:
+            for i in range(len(chunk) - 1):
+                bg = chunk[i : i + 2]
+                if bg not in _PROJECT_STOPWORDS:
+                    features.add(bg)
+    return features
+
+
+def _project_lexical_relevance(requirement_text: str, candidate_text: str) -> float:
+    req_feats = _extract_project_features(requirement_text)
+    cand_feats = _extract_project_features(candidate_text)
+    if not req_feats or not cand_feats:
+        return 0.0
+    shared = req_feats & cand_feats
+    if not shared:
+        return 0.0
+    return round(min(0.75, len(shared) / len(req_feats)), 5)
 
 
 def _texts_with_evidence(profile: ResumeProfileSchema, kind: str) -> list[tuple[str, list[EvidenceRef]]]:
@@ -148,6 +199,18 @@ def execute_match(session: Session, run_id: UUID, settings: Settings,
                     code, refs = "CANONICAL_OR_ALIAS_SKILL_EVIDENCE", item.evidence
                     break
             if rule_score is None:
+                implying_set = SKILL_IMPLICATIONS.get(target.normalized_key)
+                if implying_set:
+                    for item in profile.skills:
+                        if normalize_skill_key(item.name) in implying_set:
+                            status, rule_score, combined_score = (
+                                RequirementMatchStatus.PARTIAL.value,
+                                0.85,
+                                0.85,
+                            )
+                            code, refs = "IMPLIED_BY_ECOSYSTEM_SKILL_EVIDENCE", item.evidence
+                            break
+            if rule_score is None:
                 candidates = _texts_with_evidence(profile, "skill")
                 if candidates and embedding_service is not None:
                     try:
@@ -167,6 +230,12 @@ def execute_match(session: Session, run_id: UUID, settings: Settings,
                                 RequirementMatchStatus.NOT_FOUND.value,
                                 None,
                                 "RELATED_DATABASE_IS_NOT_VECTOR_DATABASE",
+                            )
+                        elif are_skills_disjoint(target.canonical_name, candidates[best][0]):
+                            status, combined_score, code = (
+                                RequirementMatchStatus.NOT_FOUND.value,
+                                None,
+                                "DISJOINT_SKILL_CATEGORY",
                             )
                         elif semantic_score >= settings.embedding_match_threshold:
                             status, combined_score, code = RequirementMatchStatus.PARTIAL.value, semantic_score, "SEMANTIC_SKILL_RELATED"
@@ -189,8 +258,19 @@ def execute_match(session: Session, run_id: UUID, settings: Settings,
             if not candidates:
                 status, code = RequirementMatchStatus.UNKNOWN.value, "NO_PROJECT_INFORMATION"
             elif embedding_service is None:
-                status, code = RequirementMatchStatus.UNKNOWN.value, "SEMANTIC_UNAVAILABLE_FOR_PROJECT"
                 semantic_available, semantic_error = False, "EMBEDDING_NOT_CONFIGURED"
+                lex_scores = [_project_lexical_relevance(requirement.description, text) for text, _ in candidates]
+                best_lex = max(range(len(lex_scores)), key=lex_scores.__getitem__)
+                if lex_scores[best_lex] >= 0.30:
+                    status, rule_score, combined_score, code = (
+                        RequirementMatchStatus.PARTIAL.value,
+                        lex_scores[best_lex],
+                        lex_scores[best_lex],
+                        "LEXICAL_PROJECT_EVIDENCE",
+                    )
+                    refs = candidates[best_lex][1]
+                else:
+                    status, code = RequirementMatchStatus.UNKNOWN.value, "SEMANTIC_UNAVAILABLE_FOR_PROJECT"
             else:
                 try:
                     vectors = embedding_service.embed(run.organization_id,

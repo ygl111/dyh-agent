@@ -123,3 +123,4 @@ flowchart TB
 
 - **[技术架构与核心机制深度解析 (`docs/ARCHITECTURE.md`)](docs/ARCHITECTURE.md)**：涵盖四大工程设计原则、全栈拓扑、`LLMManager` 主备切换/JSON 自愈/分布式 Lua 流量门控/离线分词两阶段预算状态机、证据锚定分段解析、`matching-v2` 混合匹配引擎、31 张 PostgreSQL 表 ER 图与三权分立加密体系。
 - **[深度优化方案与高并发/RAG 面试攻坚指南 (`docs/OPTIMIZATION_AND_INTERVIEW_GUIDE.md`)](docs/OPTIMIZATION_AND_INTERVIEW_GUIDE.md)**：结合后端高并发核心原理（长事务与连接池、热点行锁与 MVCC 写放大、本地消息表 `SKIP LOCKED` 与死信退避、Redis 看门狗续租容错、多级缓存 Singleflight）与 AI Agent/RAG 前沿实践（BGE-M3 稠密+稀疏混合检索、Cross-Encoder 精排、Prefix Caching 降本、黄金集 Eval 评测）整理的 12 项源码级演进方案。
+- **[机制消融实验与代码优化前后量化评测报告 (`docs/BENCHMARK_REPORT.md`)](docs/BENCHMARK_REPORT.md)**：记录无机制基线 vs 原有机制 V1 vs 深度优化后 V2 的全套实测数据（LLM 重试+主备熔断器、防幻觉与精准 JSON 自愈、40 组人岗匹配黄金标准集 F1/误判率、DeepSeek 前缀缓存命中率及高并发短事务/Outbox/看门狗压测）与一键复现命令。

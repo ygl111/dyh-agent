@@ -81,34 +81,60 @@ def recover_stuck_tasks(
 
 
 def reliability_report(session: Session) -> dict[str, int | float | None]:
-    tasks = list(session.scalars(select(ProcessingTask)))
-    calls = list(session.scalars(select(LLMCallRecord)))
-    successful = sum(task.status == ProcessingStatus.SUCCEEDED.value for task in tasks)
-    failed = sum(task.status == ProcessingStatus.FAILED.value for task in tasks)
-    task_retry_count = sum(max(task.attempt_count - 1, 0) for task in tasks)
-    model_retry_count = sum(call.retry_delay_ms is not None for call in calls)
-    degraded = sum(task.degraded for task in tasks)
-    recovered = sum(task.recovered_count for task in tasks)
-    durations = [task.duration_ms for task in tasks if task.duration_ms is not None]
-    fallback_takeovers = len(list(session.scalars(select(LLMCallRecord.id).where(
-        LLMCallRecord.is_fallback.is_(True),
-        LLMCallRecord.status == LLMCallStatus.SUCCEEDED.value,
-    ))))
-    unknown_provider_calls = session.scalar(select(func.count()).select_from(LLMCallRecord).where(
-        LLMCallRecord.status == LLMCallStatus.UNKNOWN.value,
-    )) or 0
+    task_row = session.execute(
+        select(
+            func.count(ProcessingTask.id),
+            func.count(ProcessingTask.id).filter(
+                ProcessingTask.status == ProcessingStatus.SUCCEEDED.value
+            ),
+            func.count(ProcessingTask.id).filter(
+                ProcessingTask.status == ProcessingStatus.FAILED.value
+            ),
+            func.coalesce(
+                func.sum(ProcessingTask.attempt_count - 1).filter(ProcessingTask.attempt_count > 1),
+                0,
+            ),
+            func.count(ProcessingTask.id).filter(ProcessingTask.degraded.is_(True)),
+            func.coalesce(func.sum(ProcessingTask.recovered_count), 0),
+            func.avg(ProcessingTask.duration_ms),
+        )
+    ).one()
+
+    call_row = session.execute(
+        select(
+            func.count(LLMCallRecord.id).filter(LLMCallRecord.retry_delay_ms.is_not(None)),
+            func.count(LLMCallRecord.id).filter(
+                LLMCallRecord.is_fallback.is_(True),
+                LLMCallRecord.status == LLMCallStatus.SUCCEEDED.value,
+            ),
+            func.count(LLMCallRecord.id).filter(
+                LLMCallRecord.status == LLMCallStatus.UNKNOWN.value
+            ),
+        )
+    ).one()
+
+    total_tasks = int(task_row[0] or 0)
+    successful = int(task_row[1] or 0)
+    failed = int(task_row[2] or 0)
+    task_retry_count = int(task_row[3] or 0)
+    degraded = int(task_row[4] or 0)
+    recovered = int(task_row[5] or 0)
+    avg_duration = round(float(task_row[6]), 2) if task_row[6] is not None else None
+
+    model_retry_count = int(call_row[0] or 0)
+    fallback_takeovers = int(call_row[1] or 0)
+    unknown_provider_calls = int(call_row[2] or 0)
+
     return {
-        "total_tasks": len(tasks),
+        "total_tasks": total_tasks,
         "successful_tasks": successful,
         "failed_tasks": failed,
         "retry_count": task_retry_count + model_retry_count,
         "task_retry_count": task_retry_count,
         "model_retry_count": model_retry_count,
         "fallback_takeovers": fallback_takeovers,
-        "unknown_provider_calls": int(unknown_provider_calls),
+        "unknown_provider_calls": unknown_provider_calls,
         "degraded_tasks": degraded,
-        "average_duration_ms": (
-            round(sum(durations) / len(durations), 2) if durations else None
-        ),
+        "average_duration_ms": avg_duration,
         "recovered_tasks": recovered,
     }

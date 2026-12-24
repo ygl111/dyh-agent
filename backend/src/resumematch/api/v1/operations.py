@@ -121,24 +121,28 @@ def tasks(
         .offset(offset)
         .limit(limit)
     ))
-    all_statuses = list(session.scalars(
-        select(ProcessingTask.status)
-        .join(
-            latest,
-            (latest.c.resume_id == ProcessingTask.resume_document_id)
-            & (latest.c.generation == ProcessingTask.generation),
-        )
-        .join(ResumeDocument, ResumeDocument.id == ProcessingTask.resume_document_id)
-        .where(
-            ProcessingTask.organization_id == user.organization_id,
-            ResumeDocument.deleted_at.is_(None),
-        )
-    ))
+    status_counts = dict(
+        session.execute(
+            select(ProcessingTask.status, func.count(ProcessingTask.id))
+            .join(
+                latest,
+                (latest.c.resume_id == ProcessingTask.resume_document_id)
+                & (latest.c.generation == ProcessingTask.generation),
+            )
+            .join(ResumeDocument, ResumeDocument.id == ProcessingTask.resume_document_id)
+            .where(
+                ProcessingTask.organization_id == user.organization_id,
+                ResumeDocument.deleted_at.is_(None),
+            )
+            .group_by(ProcessingTask.status)
+        ).all()
+    )
+    total_tasks = int(sum(status_counts.values()))
     protector = DataProtector.from_settings(settings)
-    count_status = all_statuses.count
+    count_status = lambda key: int(status_counts.get(key, 0))
     return ProcessingTaskListResponse(
         summary=TaskSummary(
-            total=len(all_statuses),
+            total=total_tasks,
             pending=count_status(ProcessingStatus.PENDING.value),
             processing=count_status(ProcessingStatus.PROCESSING.value),
             succeeded=count_status(ProcessingStatus.SUCCEEDED.value),
@@ -163,7 +167,7 @@ def tasks(
             created_at=task.created_at,
             updated_at=task.updated_at,
         ) for task, document in rows],
-        total=len(all_statuses),
+        total=total_tasks,
         offset=offset,
         limit=limit,
     )

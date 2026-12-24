@@ -84,16 +84,34 @@ def validate_evidence(profile: ResumeProfileSchema, blocks: list[EvidenceBlock])
         block = block_map.get(block_id)
         if block is None:
             raise StructuredOutputError(
-                "EVIDENCE_INVALID", "The model cited a text block that was not supplied"
+                "EVIDENCE_INVALID",
+                "The model cited a text block that was not supplied",
+                validation_issues=[{
+                    "loc": ["evidence", block_id],
+                    "type": "unknown_block_id",
+                    "msg": "Cited block_id was not supplied",
+                }],
             )
         if evidence["location"] != block.location:
             raise StructuredOutputError(
-                "EVIDENCE_INVALID", "The model cited an incorrect document location"
+                "EVIDENCE_INVALID",
+                "The model cited an incorrect document location",
+                validation_issues=[{
+                    "loc": ["evidence", block.location],
+                    "type": "location_mismatch",
+                    "msg": "Cited location does not match block location",
+                }],
             )
         quote = _normalize_quote(evidence["quote"])
         if quote not in _normalize_quote(block.text):
             raise StructuredOutputError(
-                "EVIDENCE_INVALID", "The model evidence quote is not present in the cited block"
+                "EVIDENCE_INVALID",
+                "The model evidence quote is not present in the cited block",
+                validation_issues=[{
+                    "loc": ["evidence", block.location],
+                    "type": "evidence_quote_mismatch",
+                    "msg": "Evidence quote is not a verbatim substring of cited block",
+                }],
             )
 
 

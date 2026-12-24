@@ -5,10 +5,11 @@ import asyncio
 import hashlib
 import logging
 import secrets
+from threading import Lock
 import time
 from dataclasses import dataclass, field
 
-from redis.asyncio import Redis
+from redis.asyncio import ConnectionPool, Redis
 
 from resumematch.services.llm.base import LLMProviderError
 
@@ -77,21 +78,31 @@ class ProviderLease:
         self._renewal = asyncio.create_task(self._renew_until_released())
 
     async def _renew_until_released(self) -> None:
-        interval = max(0.1, self.lease_ms / 3000)
+        base_interval = max(0.05, self.lease_ms / 3000)
+        last_ok = self.acquired_monotonic
+        safety_margin_s = min(2.0, (self.lease_ms / 1000.0) * 0.2)
+        next_wait = base_interval
         while not self._stop.is_set():
             try:
-                await asyncio.wait_for(self._stop.wait(), timeout=interval)
+                await asyncio.wait_for(self._stop.wait(), timeout=next_wait)
                 return
             except TimeoutError:
                 pass
             try:
                 renewed = await self.redis.eval(_RENEW, 1, self.key, self.token, self.lease_ms)
             except Exception:
-                self._lost.set()
-                return
+                # Transient network blip: retry within remaining 2/3 TTL safety buffer
+                remaining_s = (self.lease_ms / 1000.0) - (time.monotonic() - last_ok)
+                if remaining_s <= safety_margin_s:
+                    self._lost.set()
+                    return
+                next_wait = min(0.5, max(0.04, (remaining_s - safety_margin_s) / 4.0))
+                continue
             if int(renewed) != 1:
                 self._lost.set()
                 return
+            last_ok = time.monotonic()
+            next_wait = base_interval
 
     async def wait_lost(self) -> None:
         await self._lost.wait()
@@ -124,6 +135,21 @@ class ProviderLease:
         return released, active
 
 
+_SHARED_POOLS: dict[str, ConnectionPool] = {}
+_POOLS_LOCK = Lock()
+
+
+def _get_shared_pool(redis_url: str) -> ConnectionPool:
+    pool = _SHARED_POOLS.get(redis_url)
+    if pool is None:
+        with _POOLS_LOCK:
+            pool = _SHARED_POOLS.get(redis_url)
+            if pool is None:
+                pool = ConnectionPool.from_url(redis_url, decode_responses=True)
+                _SHARED_POOLS[redis_url] = pool
+    return pool
+
+
 class RedisProviderGate:
     def __init__(
         self,
@@ -133,7 +159,7 @@ class RedisProviderGate:
         *,
         lease_seconds: int,
     ) -> None:
-        self.redis = Redis.from_url(redis_url, decode_responses=True)
+        self.redis = Redis(connection_pool=_get_shared_pool(redis_url))
         self.concurrency = concurrency
         self.requests_per_minute = requests_per_minute
         self.lease_ms = lease_seconds * 1000
@@ -205,4 +231,5 @@ class RedisProviderGate:
         )
 
     async def aclose(self) -> None:
-        await self.redis.aclose()
+        # Disconnect client wrapper while preserving the process-wide shared ConnectionPool.
+        await self.redis.aclose(close_connection_pool=False)

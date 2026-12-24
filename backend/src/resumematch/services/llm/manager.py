@@ -26,6 +26,10 @@ from resumematch.services.llm.deepseek import OpenAICompatibleProvider
 from resumematch.services.llm.cost_control import (
     BudgetExceeded, EncryptedLLMCache, PostgresLLMBudget, PostgresRequestAttemptClaims,
 )
+from resumematch.services.llm.circuit_breaker import (
+    ProviderCircuitBreaker,
+    get_shared_circuit_breaker,
+)
 from resumematch.services.llm.provider_gate import RedisProviderGate, ProviderLease
 
 
@@ -34,6 +38,7 @@ logger = logging.getLogger(__name__)
 _UNCERTAIN_ERRORS = {
     "LLM_REQUEST_TIMEOUT", "LLM_PROVIDER_LEASE_LOST", "LLM_TRANSPORT_OUTCOME_UNKNOWN",
 }
+_UNSET_CB = object()
 
 
 class UnavailableProvider:
@@ -68,6 +73,7 @@ class LLMManager:
         provider_gate: RedisProviderGate | None = None,
         request_claims: PostgresRequestAttemptClaims | None = None,
         require_batch_budget: bool | None = None,
+        circuit_breaker: ProviderCircuitBreaker | None | object = _UNSET_CB,
     ) -> None:
         self.settings = settings
         self.primary = primary
@@ -92,6 +98,17 @@ class LLMManager:
             if require_batch_budget is None
             else require_batch_budget
         )
+        if circuit_breaker is _UNSET_CB:
+            self.circuit_breaker: ProviderCircuitBreaker | None = (
+                get_shared_circuit_breaker(
+                    failure_threshold=settings.llm_circuit_breaker_threshold,
+                    recovery_timeout_seconds=settings.llm_circuit_breaker_cooldown_seconds,
+                )
+                if settings.llm_circuit_breaker_enabled and fallback is not None
+                else None
+            )
+        else:
+            self.circuit_breaker = circuit_breaker  # type: ignore[assignment]
 
     def _persist_attempts(
         self, request: StructuredLLMRequest, attempts: list[LLMCallAttempt]
@@ -358,6 +375,8 @@ class LLMManager:
                     cost_amount=getattr(exc, "cost_amount", None),
                     cost_currency=getattr(exc, "cost_currency", None),
                 ))
+                if not uncertain and self.circuit_breaker is not None and not is_fallback:
+                    self.circuit_breaker.record_failure(provider.provider_name, exc.code)
                 if uncertain:
                     raise LLMExhaustedError(
                         "LLM_REQUEST_OUTCOME_UNKNOWN",
@@ -375,14 +394,22 @@ class LLMManager:
                     return None, exc
                 await self.sleep(retry_delay)
             else:
+                if self.circuit_breaker is not None and not is_fallback:
+                    self.circuit_breaker.record_success(provider.provider_name)
                 return response, None
         raise AssertionError("The bounded retry loop must return")
 
     @staticmethod
-    def _repair_request(request: StructuredLLMRequest, raw: str, error_code: str) -> StructuredLLMRequest:
-        payload = {
+    def _repair_request(
+        request: StructuredLLMRequest,
+        raw: str,
+        error_code: str,
+        validation_issues: list[dict[str, Any]] | None = None,
+    ) -> StructuredLLMRequest:
+        payload: dict[str, Any] = {
             "original_output": raw,
             "validation_error": error_code,
+            **({"validation_issues": validation_issues} if validation_issues else {}),
             "json_schema": request.json_schema,
         }
         return replace(
@@ -390,6 +417,8 @@ class LLMManager:
             request_id=f"{request.request_id}:repair",
             system_prompt=(
                 "Repair the supplied model output into one JSON object matching the schema. "
+                "Use validation_issues locations to fix invalid fields or remove claims whose "
+                "evidence quote is not verbatim in the cited block. "
                 "Preserve only information already present in original_output. Never invent, infer, "
                 "or add resume facts or evidence. Return JSON only."
             ),
@@ -456,6 +485,14 @@ class LLMManager:
                 for provider, is_fallback in ((self.primary, False), (self.fallback, True)):
                     if provider is None:
                         continue
+                    if (
+                        not is_fallback
+                        and self.fallback is not None
+                        and self.circuit_breaker is not None
+                        and not self.circuit_breaker.allow_request(provider.provider_name)
+                    ):
+                        last_code = "LLM_CIRCUIT_OPEN"
+                        continue
                     fallback_reason = last_code if is_fallback else None
                     limit = self.fallback_max_attempts if is_fallback else self.settings.llm_max_attempts
                     provider_start = len(attempts)
@@ -513,7 +550,8 @@ class LLMManager:
                             if (repair_used or not allow_repair or response.finish_reason == "length"
                                     or len(attempts) - provider_start >= limit):
                                 break
-                            repair = self._repair_request(request, response.content, last_code)
+                            issues = getattr(exc, "validation_issues", None)
+                            repair = self._repair_request(request, response.content, last_code, issues)
                             if (len(repair.system_prompt) + len(repair.user_prompt)
                                     > self.settings.llm_max_input_chars):
                                 break

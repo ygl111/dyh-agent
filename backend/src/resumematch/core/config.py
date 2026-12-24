@@ -65,6 +65,9 @@ class Settings(BaseSettings):
     llm_fallback_max_attempts: int = Field(default=1, ge=1, le=1)
     llm_retry_initial_seconds: float = Field(default=0.5, ge=0, le=30)
     llm_retry_max_seconds: float = Field(default=8, gt=0, le=60)
+    llm_circuit_breaker_enabled: bool = True
+    llm_circuit_breaker_threshold: int = Field(default=3, ge=1, le=20)
+    llm_circuit_breaker_cooldown_seconds: float = Field(default=30.0, gt=0, le=600)
     llm_max_input_chars: int = Field(default=80_000, ge=1000, le=500_000)
     llm_max_resume_segments: int = Field(default=4, ge=1, le=20)
     llm_resume_output_tokens: int = Field(default=4096, ge=256, le=8192)
